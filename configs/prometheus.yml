@@ -1,7 +1,7 @@
 global:
-  scrape_interval: "15s"
+  scrape_interval: "15s" # defines how data collection freqeuency
 
 scrape_configs:
-  - job_name: 'prometheus'
-    static_configs:
+  - job_name: 'prometheus' # logical name for grouping scrape targets
+    static_configs: # specifies the targets to be scraped
       - targets: ['localhost:9090']
