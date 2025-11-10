@@ -1,0 +1,63 @@
+global:
+  resolve_timeout: 5m
+
+  # -- Email (SMTP) configuration --
+  smtp_smarthost: 'smtp.0x1115.com:587' # SMTP server address and port
+  smtp_from: 'alert@0x1115.com' # Sender email address
+  smtp_auth_username: '' # SMTP authentication username
+  smtp_auth_password: '' # SMTP authentication password
+
+route:
+  receiver: 'email-notifications' # Default receiver for alerts
+  group_by: ['alertname', 'cluster'] # Group alerts by alert name
+  group_wait: 30s # Wait time to group alerts
+  group_interval: 5m # Interval between alert groups
+  repeat_interval: 3h # Minimum time between repeated alerts
+
+  # Define routes for different labels
+  routes:
+    - match:
+        severity: 'critical' # Match alerts with severity 'critical'
+      receiver: 'oncall-slack' # Send to email notifications
+      continue: false # Stop processing further routes
+    - match:
+        severity: 'warning' # Match alerts with severity 'warning'
+      receiver: 'email-notify' # Send to email notifications
+      continue: false # Stop processing further routes
+
+receivers:
+  - name: 'email-notifications'
+    email_configs:
+      - to: 'ops@example.com' # Recipient email address
+        
+  - name: 'oncall-slack'
+    slack_configs:
+      - send_resolved: true
+        channel: '#oncall'
+        api_url: ''
+        title: |-
+          [{{ .Status | toUpper }}{{ if eq .Status "firing" }}:{{ .Alerts.Firing | len }}{{ end }}] {{ .CommonLabels.alertname }} for {{ .CommonLabels.job }}
+          {{- if gt (len .CommonLabels) (len .GroupLabels) -}}
+            {{" "}}(
+            {{- with .CommonLabels.Remove .GroupLabels.Names }}
+              {{- range $index, $label := .SortedPairs -}}
+                {{ if $index }}, {{ end }}
+                {{- $label.Name }}="{{ $label.Value -}}"
+              {{- end }}
+            {{- end -}}
+            )
+          {{- end }}
+          text: >-
+          {{ range .Alerts -}}
+          *Alert:* {{ .Annotations.title }}{{ if .Labels.severity }} - `{{ .Labels.severity }}`{{ end }}
+
+          *Description:* {{ .Annotations.description }}
+
+          *Details:*
+            {{ range .Labels.SortedPairs }} • *{{ .Name }}:* `{{ .Value }}`
+            {{ end }}
+          {{ end }}
+  
+  - name: 'email-notify'
+    email_configs:
+      - to: 'dev-team@0x1115.com' # Recipient email address
